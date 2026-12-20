@@ -19,6 +19,7 @@ export async function onRequestPatch({request,env,params}){
   p.title=String(body.title||'').trim().slice(0,80);
   p.cat=String(body.cat||'').trim().slice(0,40);
   p.desc=String(body.desc||'').trim().slice(0,300);
+  if(body.price!==undefined)p.price=String(body.price||'').trim().slice(0,30);
   await env.PHOTOS.put('index',JSON.stringify(list));
   return json(p);
 }
