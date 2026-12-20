@@ -25,7 +25,7 @@ export async function onRequestPost({request,env}){
   if(!TYPES.includes(file.type))return json({error:'Только JPG, PNG или WebP'},400);
   if(file.size>MAX_BYTES)return json({error:'Файл больше 5 МБ'},413);
   const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-  const photo={id,title:String(fd.get('title')||'').trim().slice(0,80),cat:String(fd.get('cat')||'').trim().slice(0,40),desc:String(fd.get('desc')||'').trim().slice(0,300)};
+  const photo={id,kind:fd.get('kind')==='catalog'?'catalog':'gallery',price:String(fd.get('price')||'').trim().slice(0,30),title:String(fd.get('title')||'').trim().slice(0,80),cat:String(fd.get('cat')||'').trim().slice(0,40),desc:String(fd.get('desc')||'').trim().slice(0,300)};
   const list=(await env.PHOTOS.get('index','json'))||[];
   if(list.length>=MAX_PHOTOS)return json({error:'Достигнут лимит фото'},400);
   await env.PHOTOS.put('img:'+id,await file.arrayBuffer(),{metadata:{type:file.type}});
