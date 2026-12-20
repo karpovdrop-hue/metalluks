@@ -153,7 +153,7 @@ footer b{color:var(--ink)}
         <div class="fact"><b>100+</b><span>видов дверей</span></div>
         <div class="fact"><b>РФ · РБ</b><span>производство</span></div>
       </div>
-      <div class="btns"><a class="btn main" href="https://wa.me/996505135588">Написать в WhatsApp</a><a class="btn" href="#where">Адрес и график</a></div>
+      <div class="btns"><a class="btn main" href="https://wa.me/996505135588">Написать в WhatsApp</a><a class="btn" href="catalog.html">Каталог</a><a class="btn" href="#where">Адрес и график</a></div>
     </div>
   </section>
 
@@ -199,6 +199,7 @@ footer b{color:var(--ink)}
     <div><b>Юпитер ПГ и ПО</b><span>Глухие и со стеклом. Ширина 400, 600, 700, 800, 900 мм</span></div>
     <div><b>Ручки</b><span>Золото, чёрный, графит, белый, никель</span></div>
   </div>
+  <div class="btns"><a class="btn main" href="catalog.html">Перейти в каталог</a></div>
 
   <h2>Почему мы</h2>
   <ul class="why">
@@ -343,7 +344,7 @@ function build(list){
  render();
 }
 try{fetch('/api/photos').then(function(r){return r.ok?r.json():[]}).then(function(list){
- if(Array.isArray(list)&&list.length)build(list)}).catch(function(){})}catch(e){}
+ if(Array.isArray(list)){list=list.filter(function(p){return p.kind!=='catalog'});if(list.length)build(list)}}).catch(function(){})}catch(e){}
 })();
 </script>
 </body>

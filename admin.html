@@ -27,6 +27,7 @@ input[type=file]{width:100%;padding:10px;border:1px dashed var(--brass);border-r
 .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
 .item img{display:block;width:100%;height:auto;border-radius:3px;background:#000}
 .item .row{margin-top:10px}
+.tabs{display:flex;gap:8px;margin:20px 0 0}.tabs .btn.on{background:var(--brass);color:#1a100a}
 .top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .hint{color:var(--mute);font-size:14px;margin:4px 0 0}
 .q{display:grid;gap:12px}
@@ -52,23 +53,29 @@ textarea{resize:vertical;min-height:70px}
   </section>
 
   <section id="panel" hidden>
-    <h2>Добавить товары</h2>
+    <div class="tabs">
+      <button class="btn on" id="tg">Галерея на главной</button>
+      <button class="btn" id="tc">Каталог</button>
+    </div>
+    <p class="hint" id="khint"></p>
+
+    <h2 id="h-add">Добавить</h2>
     <div class="card">
       <label for="files" style="margin-top:0">Выберите фото (можно сразу много)</label>
       <input type="file" id="files" accept="image/*" multiple>
       <label for="gc">Категория для всех выбранных (необязательно)</label>
       <input type="text" id="gc" list="cats" maxlength="40" placeholder="Например: Покрытие ПВХ">
       <datalist id="cats"><option value="Покрытие ПВХ"><option value="Краска эмаль"><option value="Юпитер ПГ и ПО"><option value="Ручки"><option value="Ламинат"></datalist>
-      <p class="hint">После выбора фото под каждым появятся поля: название, категория и описание. Категории нужны для кнопок-фильтров на сайте.</p>
+      <p class="hint">После выбора фото под каждым появятся поля: название, категория, описание (и цена для каталога). Категории нужны для кнопок-фильтров на сайте.</p>
       <div class="q" id="queue" style="margin-top:14px"></div>
       <div class="row"><button class="btn main" id="up" hidden>Добавить на сайт</button><button class="btn" id="out">Выйти</button></div>
       <div class="msg" id="umsg"></div>
     </div>
 
-    <h2>Товары на сайте</h2>
+    <h2 id="h-list">Уже добавлено</h2>
     <div class="bar"><input type="search" id="sq" placeholder="Поиск по названию и описанию"><select id="sc"><option value="">Все категории</option></select></div>
     <p class="cnt" id="cnt"></p>
-    <p class="hint" id="empty" hidden>Пока нет добавленных товаров. Первые шесть фото на сайте старые, они остаются как есть.</p>
+    <p class="hint" id="empty" hidden></p>
     <div class="list" id="list"></div>
   </section>
 </div>
@@ -105,77 +112,96 @@ function prep(file){return new Promise(function(res,rej){
  im.onerror=function(){URL.revokeObjectURL(u);rej(new Error('Не удалось прочитать «'+file.name+'»'))};
  im.src=u})}
 
-var queue=[],cats=[];
+var kind='gallery',Q={gallery:[],catalog:[]},cats=[],all=[];
+function cq(){return Q[kind]}
 function fld(label,el){var w=document.createElement('div');var l=document.createElement('label');l.textContent=label;w.appendChild(l);w.appendChild(el);return w}
 function inp(max,ph,list){var i=document.createElement('input');i.type='text';i.maxLength=max;i.placeholder=ph||'';if(list)i.setAttribute('list',list);return i}
+
+function setKind(k){
+ kind=k;$('tg').classList.toggle('on',k==='gallery');$('tc').classList.toggle('on',k==='catalog');
+ $('khint').textContent=k==='gallery'?'Эти фото показываются на главной странице в разделе «Наши двери».':'Эти товары показываются на отдельной странице «Каталог» (кнопка «Каталог» на главной).';
+ $('h-add').textContent=k==='gallery'?'Добавить фото на главную':'Добавить товары в каталог';
+ $('h-list').textContent=k==='gallery'?'Фото на главной':'Товары в каталоге';
+ $('gc').value='';$('sq').value='';$('sc').value='';drawQueue();say('umsg','');draw()
+}
+$('tg').addEventListener('click',function(){setKind('gallery')});
+$('tc').addEventListener('click',function(){setKind('catalog')});
+
 function drawQueue(){
- var box=$('queue');box.innerHTML='';$('up').hidden=!queue.length;
- queue.forEach(function(q,idx){
+ var box=$('queue'),queue=cq();box.innerHTML='';$('up').hidden=!queue.length;
+ queue.forEach(function(q){
   var it=document.createElement('div');it.className='card qi';
   var im=document.createElement('img');im.src=q.url;im.alt='';it.appendChild(im);
   var f=document.createElement('div');f.className='f';
   var t=inp(80,'Например: Дверь Классика, белая');t.value=q.title;t.oninput=function(){q.title=t.value};
   var c=inp(40,'Категория','cats');c.value=q.cat;c.oninput=function(){q.cat=c.value};q.catEl=c;
-  var d=document.createElement('textarea');d.maxLength=300;d.placeholder='Описание: размер, цвет, материал, цена…';d.value=q.desc;d.oninput=function(){q.desc=d.value};
-  var rm=document.createElement('button');rm.className='btn del';rm.textContent='Убрать';rm.style.justifySelf='start';rm.onclick=function(){URL.revokeObjectURL(q.url);queue.splice(queue.indexOf(q),1);drawQueue()};
-  f.appendChild(fld('Название',t));f.appendChild(fld('Категория',c));f.appendChild(fld('Описание',d));f.appendChild(rm);it.appendChild(f);box.appendChild(it)})
+  var d=document.createElement('textarea');d.maxLength=300;d.placeholder='Описание: размер, цвет, материал…';d.value=q.desc;d.oninput=function(){q.desc=d.value};
+  var rm=document.createElement('button');rm.className='btn del';rm.textContent='Убрать';rm.style.justifySelf='start';
+  rm.onclick=function(){URL.revokeObjectURL(q.url);queue.splice(queue.indexOf(q),1);drawQueue()};
+  f.appendChild(fld('Название',t));f.appendChild(fld('Категория',c));
+  if(kind==='catalog'){var pr=inp(30,'Например: 12 500 сом');pr.value=q.price;pr.oninput=function(){q.price=pr.value};f.appendChild(fld('Цена (необязательно)',pr))}
+  f.appendChild(fld('Описание',d));f.appendChild(rm);it.appendChild(f);box.appendChild(it)})
 }
 $('files').addEventListener('change',function(){
- Array.prototype.forEach.call($('files').files,function(file){queue.push({file:file,url:URL.createObjectURL(file),title:'',cat:$('gc').value,desc:''})});
- $('files').value='';drawQueue();say('umsg',queue.length?'Заполните названия и описания, затем нажмите «Добавить на сайт».':'')
+ Array.prototype.forEach.call($('files').files,function(file){cq().push({file:file,url:URL.createObjectURL(file),title:'',cat:$('gc').value,desc:'',price:''})});
+ $('files').value='';drawQueue();say('umsg',cq().length?'Заполните данные, затем нажмите «Добавить на сайт».':'')
 });
-$('gc').addEventListener('input',function(){queue.forEach(function(q){q.cat=$('gc').value;if(q.catEl)q.catEl.value=q.cat})});
+$('gc').addEventListener('input',function(){cq().forEach(function(q){q.cat=$('gc').value;if(q.catEl)q.catEl.value=q.cat})});
 
 $('up').addEventListener('click',function(){
+ var queue=cq(),k=kind;
  if(!queue.length)return;
  var btn=$('up');btn.disabled=true;var total=queue.length,done=0;
  (function next(){
-  if(!queue.length){say('umsg','Готово: добавлено '+done+' шт. Они уже на сайте.','ok');btn.disabled=false;drawQueue();load();return}
+  if(!queue.length){say('umsg','Готово: добавлено '+done+' шт. Они уже на сайте.','ok');btn.disabled=false;if(k===kind)drawQueue();load();return}
   var q=queue[0];say('umsg','Загружаю '+(done+1)+' из '+total+'…');
   prep(q.file).then(function(p){
    var fd=new FormData();fd.append('file',p.full,'photo.jpg');fd.append('thumb',p.thumb,'thumb.jpg');
-   fd.append('title',q.title);fd.append('cat',q.cat);fd.append('desc',q.desc);
+   fd.append('kind',k);fd.append('title',q.title);fd.append('cat',q.cat);fd.append('desc',q.desc);fd.append('price',q.price||'');
    return api('/api/photos',{method:'POST',body:fd})
   }).then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.error||'Ошибка '+r.status)})})
   .then(function(){URL.revokeObjectURL(q.url);queue.shift();done++;next()})
-  .catch(function(e){say('umsg',e.message+'. Загружено: '+done+'. Остальные остались в списке, нажмите кнопку ещё раз.','err');btn.disabled=false;drawQueue();if(done)load()})
+  .catch(function(e){say('umsg',e.message+'. Загружено: '+done+'. Остальные остались в списке, нажмите кнопку ещё раз.','err');btn.disabled=false;if(k===kind)drawQueue();if(done)load()})
  })()
 });
 
-var all=[];
 function load(){
- api('/api/photos').then(function(r){return r.json()}).then(function(list){all=list.slice().reverse();
-  cats=[];all.forEach(function(p){if(p.cat&&cats.indexOf(p.cat)<0)cats.push(p.cat)});
-  var sc=$('sc'),cur=sc.value;sc.innerHTML='<option value="">Все категории</option>';
-  cats.forEach(function(c){var o=document.createElement('option');o.value=c;o.textContent=c;sc.appendChild(o)});sc.value=cats.indexOf(cur)<0?'':cur;
-  var dl=$('cats');cats.forEach(function(c){var o=document.createElement('option');o.value=c;dl.appendChild(o)});
-  draw()
- }).catch(function(){say('umsg','Не удалось загрузить список','err')})
+ api('/api/photos').then(function(r){return r.json()}).then(function(list){all=list.slice().reverse();draw()})
+ .catch(function(){say('umsg','Не удалось загрузить список','err')})
 }
-$('sq').addEventListener('input',draw);$('sc').addEventListener('change',draw);
+function cur(){return all.filter(function(p){return(p.kind||'gallery')===kind})}
 function draw(){
- var q=$('sq').value.trim().toLowerCase(),c=$('sc').value,box=$('list');box.innerHTML='';
- $('empty').hidden=all.length>0;
- var shown=all.filter(function(p){return(!c||p.cat===c)&&(!q||((p.title||'')+' '+(p.desc||'')).toLowerCase().indexOf(q)>=0)});
- $('cnt').textContent=all.length?('Всего товаров: '+all.length+(shown.length!==all.length?', показано: '+shown.length:'')+'. Новые сверху.'):'';
+ var items=cur();
+ cats=[];items.forEach(function(p){if(p.cat&&cats.indexOf(p.cat)<0)cats.push(p.cat)});
+ var sc=$('sc'),keep=sc.value;sc.innerHTML='<option value="">Все категории</option>';
+ cats.forEach(function(c){var o=document.createElement('option');o.value=c;o.textContent=c;sc.appendChild(o)});sc.value=cats.indexOf(keep)<0?'':keep;
+ var dl=$('cats');dl.innerHTML='';['Покрытие ПВХ','Краска эмаль','Юпитер ПГ и ПО','Ручки','Ламинат'].concat(cats).forEach(function(c,i,a){if(a.indexOf(c)===i){var o=document.createElement('option');o.value=c;dl.appendChild(o)}});
+ var q=$('sq').value.trim().toLowerCase(),c=sc.value,box=$('list');box.innerHTML='';
+ $('empty').hidden=items.length>0;$('empty').textContent=kind==='gallery'?'Пока нет добавленных фото. Первые шесть фото на сайте старые, они остаются как есть.':'В каталоге пока пусто. Добавьте первые товары выше.';
+ var shown=items.filter(function(p){return(!c||p.cat===c)&&(!q||((p.title||'')+' '+(p.desc||'')).toLowerCase().indexOf(q)>=0)});
+ $('cnt').textContent=items.length?('Всего: '+items.length+(shown.length!==items.length?', показано: '+shown.length:'')+'. Новые сверху.'):'';
  shown.forEach(function(p){
   var it=document.createElement('div');it.className='card item';
   var im=document.createElement('img');im.src='/img/'+p.id+'?s=t';im.alt='';im.loading='lazy';it.appendChild(im);
   var t=inp(80,'Название');t.value=p.title||'';
   var c2=inp(40,'Категория','cats');c2.value=p.cat||'';
+  var pr=null;if(kind==='catalog'){pr=inp(30,'Цена');pr.value=p.price||''}
   var d=document.createElement('textarea');d.maxLength=300;d.placeholder='Описание';d.value=p.desc||'';
-  var box2=document.createElement('div');box2.className='f';box2.style.cssText='display:grid;gap:8px;margin-top:10px';
-  box2.appendChild(t);box2.appendChild(c2);box2.appendChild(d);it.appendChild(box2);
+  var bx=document.createElement('div');bx.style.cssText='display:grid;gap:8px;margin-top:10px';
+  bx.appendChild(t);bx.appendChild(c2);if(pr)bx.appendChild(pr);bx.appendChild(d);it.appendChild(bx);
   var row=document.createElement('div');row.className='row';
   var sv=document.createElement('button');sv.className='btn main';sv.textContent='Сохранить';
-  var dl=document.createElement('button');dl.className='btn del';dl.textContent='Удалить';
+  var dl2=document.createElement('button');dl2.className='btn del';dl2.textContent='Удалить';
   var m=document.createElement('div');m.className='msg';
-  sv.onclick=function(){api('/api/photos/'+p.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:t.value,cat:c2.value,desc:d.value})})
-   .then(function(r){if(r.ok){p.title=t.value;p.cat=c2.value;p.desc=d.value}m.textContent=r.ok?'Сохранено':'Ошибка';m.className='msg '+(r.ok?'ok':'err')})};
-  dl.onclick=function(){if(!confirm('Удалить этот товар с сайта?'))return;
+  sv.onclick=function(){var body={title:t.value,cat:c2.value,desc:d.value};if(pr)body.price=pr.value;
+   api('/api/photos/'+p.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+   .then(function(r){if(r.ok){p.title=t.value;p.cat=c2.value;p.desc=d.value;if(pr)p.price=pr.value}m.textContent=r.ok?'Сохранено':'Ошибка';m.className='msg '+(r.ok?'ok':'err')})};
+  dl2.onclick=function(){if(!confirm('Удалить с сайта?'))return;
    api('/api/photos/'+p.id,{method:'DELETE'}).then(function(r){if(r.ok)load();else{m.textContent='Ошибка';m.className='msg err'}})};
-  row.appendChild(sv);row.appendChild(dl);it.appendChild(row);it.appendChild(m);box.appendChild(it)})
+  row.appendChild(sv);row.appendChild(dl2);it.appendChild(row);it.appendChild(m);box.appendChild(it)})
 }
+$('sq').addEventListener('input',draw);$('sc').addEventListener('change',draw);
+setKind('gallery');
 })();
 </script>
 </body>
